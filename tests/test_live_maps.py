@@ -76,7 +76,12 @@ async def test_live_route_avoiding_the_traffic_zone(client):
     args = {"origin": "35.6880,51.3600", "destination": "35.6900,51.4800", "steps": False}
     plain = (await client.call_tool("ns_route", args)).structured_content
     avoid = (await client.call_tool("ns_route", {**args, "avoid_traffic_zone": True})).structured_content
-    assert avoid["routes"][0]["distance_km"] > plain["routes"][0]["distance_km"]
+    for data in (plain, avoid):
+        assert data["routes"] and all(r["distance_km"] > 0 and r["duration_min"] > 0 for r in data["routes"])
+    traffic = next(plan for plan in plain["zones"] if plan["plan"] == "طرح ترافیک")
+    if not traffic["active"]:
+        assert all(not r.get("enters_traffic_zone") for r in plain["routes"])
+    assert not avoid["routes"][0].get("enters_traffic_zone")
 
 
 async def test_live_transit(client):
@@ -113,13 +118,16 @@ async def test_live_zone_check(client):
     inside = (await client.call_tool("ns_zone_check", {"location": "35.6950,51.4200"})).structured_content
     odd_even = (await client.call_tool("ns_zone_check", {"location": "35.7400,51.4300"})).structured_content
     outside = (await client.call_tool("ns_zone_check", {"location": MILAD})).structured_content
-    assert (inside["in_traffic_zone"], inside["in_odd_even_zone"]) == (True, True)
-    assert (odd_even["in_traffic_zone"], odd_even["in_odd_even_zone"]) == (False, True)
-    assert (outside["in_traffic_zone"], outside["in_odd_even_zone"]) == (False, False)
+    for data, (traffic, pollution) in zip(
+        (inside, odd_even, outside), ((True, True), (False, True), (False, False)), strict=True
+    ):
+        plans = {p["plan"]: p["active"] for p in data["plans"]}
+        assert data["in_traffic_zone"] is (plans["طرح ترافیک"] and traffic)
+        assert data["in_odd_even_zone"] is (plans["طرح آلودگی هوا"] and pollution)
 
 
 async def test_live_travel_times(client):
-    args = {"origin": AZADI, "destinations": [MILAD, "35.7270,51.3793", "35.7575,51.4097"]}
+    args = {"origin": AZADI, "destinations": [MILAD, "35.7270,51.3793", "35.671897,51.422428"]}  # Grand Bazaar
     r = (await client.call_tool("ns_travel_times", args)).structured_content
     times = [x["duration_min"] for x in r["results"]]
     assert len(times) == 3 and times == sorted(times) and not r.get("failed")

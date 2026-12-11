@@ -135,9 +135,9 @@ def _when(text: str, what: str) -> str:
 
 def _zones(data: dict[str, Any]) -> list[dict[str, Any]]:
     return [
-        {"plan": z.get("title"), "hours": z.get("timeText")}
+        {"plan": z.get("title"), "hours": z.get("timeText"), "active": z["enable"]}
         for z in data.get("dz") or []
-        if isinstance(z, dict) and z.get("enable")
+        if isinstance(z, dict) and isinstance(z.get("enable"), bool)
     ]
 
 
@@ -175,9 +175,9 @@ async def ns_route(
 
     Points are 'lat,lng' (geocode with ns_search). Car trips return 2-3 routes, the first being Neshan's pick:
     distance_km, duration_min (live, or for depart_at), `via` and flags toll_road, enters_traffic_zone,
-    enters_odd_even_zone when true. depart_at / arrive_by (car; Tehran, Karaj, Mashhad forecast) cannot combine
+    enters_odd_even_zone for active plans when true. depart_at / arrive_by (car; Tehran, Karaj, Mashhad forecast) cannot combine
     with stops or avoid_*. Steps (first route, up to 40): `do` Persian text, `m` metres, `s` seconds. `zones` lists
-    traffic plans with hours. Many destinations: ns_travel_times; bus/metro: ns_transit_route.
+    traffic plans with status and hours. Many destinations: ns_travel_times; bus/metro: ns_transit_route.
     """
     o, d = _point(origin, "origin"), _point(destination, "destination")
     via = [_point(s, "stop") for s in stops or []]
@@ -271,10 +271,10 @@ async def ns_travel_times(
 async def ns_zone_check(
     location: Annotated[str, Field(description="Point 'lat,lng'.")],
 ) -> dict[str, Any]:
-    """Check whether a point is inside Tehran's traffic-plan zone or odd-even (air-pollution) zone, with plan hours.
+    """Check whether a point is inside an active Tehran traffic or odd-even (air-pollution) zone.
 
-    Use before driving to central Tehran: the traffic zone needs a permit while the plan runs, the odd-even zone
-    restricts plates on alternate days. `plans` gives active hours. To avoid them use ns_route avoid_*.
+    `plans` gives current status and hours. Neshan reports false flags while plans are inactive, even for points
+    within the zone boundaries. To avoid active plans use ns_route avoid_*.
     """
     lat, lng = _point(location, "location")
     near = (round(lat + 0.003, 6), lng)  # a point ~300 m north: the router needs a trip to report zones

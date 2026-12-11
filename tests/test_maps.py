@@ -369,9 +369,24 @@ async def test_zone_check(client, api):
     api[f"{P}/vehicle-routing/"] = serve("route_zone_in.json")
     r = (await client.call_tool("ns_zone_check", {"location": "35.6950,51.4200"})).structured_content
     assert (r["in_traffic_zone"], r["in_odd_even_zone"]) == (True, True)
-    assert [p["plan"] for p in r["plans"]] == ["طرح ترافیک", "طرح آلودگی هوا"]
+    assert [(p["plan"], p["active"]) for p in r["plans"]] == [("طرح ترافیک", True), ("طرح آلودگی هوا", True)]
     pts = route_points(api.calls[0])
     assert pts[0] == {"lat": 35.695, "lng": 51.42} and abs(pts[1]["lat"] - 35.698) < 1e-9
+
+
+async def test_zone_check_keeps_inactive_plan_status(client, api):
+    body = json.loads(serve("route_zone_in.json")(None).text)
+    data = body["res"]["data"]
+    data.update(oit=False, oio=False)
+    for plan in data["dz"]:
+        plan.update(enable=False, timeText="الان طرح نیست")
+    api[f"{P}/vehicle-routing/"] = body
+    r = (await client.call_tool("ns_zone_check", {"location": "35.6950,51.4200"})).structured_content
+    assert (r["in_traffic_zone"], r["in_odd_even_zone"]) == (False, False)
+    assert r["plans"] == [
+        {"plan": "طرح ترافیک", "hours": "الان طرح نیست", "active": False},
+        {"plan": "طرح آلودگی هوا", "hours": "الان طرح نیست", "active": False},
+    ]
 
 
 async def test_transit_options(client, api):

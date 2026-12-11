@@ -191,7 +191,7 @@ Points are `lat,lng`, e.g. `35.6997,51.3380`. Place ids come from `ns_search`.
 | `ns_air_quality` | Get today's air quality index (AQI) of an Iranian city from Neshan, with pollutants and the readings of each station |
 | `ns_route` | Get car, motorcycle, bicycle or walking directions on Neshan: distance, travel time and turn-by-turn steps |
 | `ns_travel_times` | Get the travel time from one point to several places on Neshan, fastest first |
-| `ns_zone_check` | Check whether a point is inside Tehran's traffic-plan zone or odd-even (air-pollution) zone, with plan hours |
+| `ns_zone_check` | Check whether a point is inside an active Tehran traffic-plan zone or odd-even (air-pollution) zone, with plan status and hours |
 | `ns_transit_route` | Get bus, BRT and metro options between two points on Neshan, with lines, stops, walking and fares |
 
 All 11 tools are annotated `readOnlyHint: true`.
@@ -233,10 +233,10 @@ No. It uses no API key, token or login. Install it with `uvx neshan-mcp` and ask
 <details>
 <summary><b>Is my car allowed in Tehran's traffic zone right now?</b></summary>
 
-`ns_zone_check` tells you whether a point is inside the traffic-plan zone (طرح ترافیک) or the odd-even zone (طرح
-آلودگی هوا) and the hours Neshan shows for each plan, e.g. 06:30 to 18:00. Whether your own car may enter depends on
-your permit and plate, which the server does not know. `ns_route` can route around both zones with
-`avoid_traffic_zone` and `avoid_odd_even`.
+`ns_zone_check` tells you whether a point is inside an active traffic-plan zone (طرح ترافیک) or odd-even zone (طرح
+آلودگی هوا), with the plan status and hours Neshan reports. While a plan is inactive, Neshan returns a false zone
+flag even for points inside its boundaries. Whether your own car may enter depends on your permit and plate.
+`ns_route` can route around active zones with `avoid_traffic_zone` and `avoid_odd_even`.
 </details>
 
 <details>
